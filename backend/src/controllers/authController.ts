@@ -1,7 +1,7 @@
-import type { NextFunction, Request, Response } from 'express';
+import type { Request, Response } from 'express';
 import { z } from 'zod';
-import { ValidationError } from '../domain/errors.js';
 import type { AuthService } from '../services/authService.js';
+import { asyncHandler, parseWithSchema } from '../utils/http.js';
 
 const registerSchema = z.object({
   name: z.string().trim().min(1, 'Name is required'),
@@ -20,31 +20,15 @@ const loginSchema = z.object({
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  register = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      const parsed = registerSchema.safeParse(req.body);
-      if (!parsed.success) {
-        throw new ValidationError('Invalid registration payload', parsed.error.flatten());
-      }
+  register = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const input = parseWithSchema(registerSchema, req.body, 'Invalid registration payload');
+    const result = await this.authService.register(input);
+    res.status(201).json(result);
+  });
 
-      const result = await this.authService.register(parsed.data);
-      res.status(201).json(result);
-    } catch (error) {
-      next(error);
-    }
-  };
-
-  login = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      const parsed = loginSchema.safeParse(req.body);
-      if (!parsed.success) {
-        throw new ValidationError('Invalid login payload', parsed.error.flatten());
-      }
-
-      const result = await this.authService.login(parsed.data);
-      res.status(200).json(result);
-    } catch (error) {
-      next(error);
-    }
-  };
+  login = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const input = parseWithSchema(loginSchema, req.body, 'Invalid login payload');
+    const result = await this.authService.login(input);
+    res.status(200).json(result);
+  });
 }

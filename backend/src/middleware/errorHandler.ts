@@ -1,10 +1,19 @@
 import type { NextFunction, Request, Response } from 'express';
 import { AppError } from '../domain/errors.js';
 
+function isMalformedJsonError(err: unknown): boolean {
+  return (
+    err instanceof SyntaxError &&
+    'status' in err &&
+    err.status === 400 &&
+    'body' in err
+  );
+}
+
 /**
  * Central Express error-handling middleware.
- * Translates domain AppError instances into consistent JSON error responses
- * without leaking internal stack traces on unexpected errors.
+ * Translates domain AppError instances and malformed JSON payloads into consistent
+ * JSON error responses without leaking internal stack traces on unexpected errors.
  */
 export function errorHandler(
   err: unknown,
@@ -18,6 +27,16 @@ export function errorHandler(
         code: err.code,
         message: err.message,
         ...(err.details !== undefined ? { details: err.details } : {})
+      }
+    });
+    return;
+  }
+
+  if (isMalformedJsonError(err)) {
+    res.status(400).json({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Malformed JSON request body'
       }
     });
     return;
