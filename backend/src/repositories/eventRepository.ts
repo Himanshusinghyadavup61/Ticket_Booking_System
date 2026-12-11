@@ -65,6 +65,62 @@ const EVENT_COLUMNS = `
   ticket_price, seats_available, created_at, updated_at
 `;
 
+type SqlParam = string | number;
+
+const UPDATE_COLUMN_MAP: ReadonlyArray<[keyof UpdateEventData, string]> = [
+  ['eventCode', 'event_code'],
+  ['name', 'name'],
+  ['venue', 'venue'],
+  ['category', 'category'],
+  ['dateTime', 'date_time'],
+  ['ticketPrice', 'ticket_price'],
+  ['seatsAvailable', 'seats_available']
+];
+
+function buildSearchWhereClause(filters: EventSearchFilters): {
+  whereClause: string;
+  params: SqlParam[];
+} {
+  const conditions: string[] = [];
+  const params: SqlParam[] = [];
+
+  const addLike = (column: string, value?: string) => {
+    const trimmed = value?.trim();
+    if (trimmed) {
+      conditions.push(`LOWER(${column}) LIKE ?`);
+      params.push(`%${trimmed.toLowerCase()}%`);
+    }
+  };
+
+  addLike('name', filters.name);
+  addLike('venue', filters.venue);
+
+  const category = filters.category?.trim();
+  if (category) {
+    conditions.push('LOWER(category) = ?');
+    params.push(category.toLowerCase());
+  }
+
+  const comparisons: ReadonlyArray<[string, SqlParam | undefined]> = [
+    ['date_time >= ?', filters.startDate],
+    ['date_time <= ?', filters.endDate],
+    ['ticket_price >= ?', filters.minPrice],
+    ['ticket_price <= ?', filters.maxPrice]
+  ];
+
+  for (const [clause, value] of comparisons) {
+    if (value !== undefined) {
+      conditions.push(clause);
+      params.push(value);
+    }
+  }
+
+  return {
+    whereClause: conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '',
+    params
+  };
+}
+
 /**
  * SQLite-backed implementation of IEventRepository.
  */
@@ -125,45 +181,7 @@ export class SqliteEventRepository implements IEventRepository {
   }
 
   search(filters: EventSearchFilters): Event[] {
-    const conditions: string[] = [];
-    const params: Array<string | number> = [];
-
-    if (filters.name !== undefined && filters.name.trim() !== '') {
-      conditions.push('LOWER(name) LIKE ?');
-      params.push(`%${filters.name.trim().toLowerCase()}%`);
-    }
-
-    if (filters.venue !== undefined && filters.venue.trim() !== '') {
-      conditions.push('LOWER(venue) LIKE ?');
-      params.push(`%${filters.venue.trim().toLowerCase()}%`);
-    }
-
-    if (filters.category !== undefined && filters.category.trim() !== '') {
-      conditions.push('LOWER(category) = ?');
-      params.push(filters.category.trim().toLowerCase());
-    }
-
-    if (filters.startDate !== undefined) {
-      conditions.push('date_time >= ?');
-      params.push(filters.startDate);
-    }
-
-    if (filters.endDate !== undefined) {
-      conditions.push('date_time <= ?');
-      params.push(filters.endDate);
-    }
-
-    if (filters.minPrice !== undefined) {
-      conditions.push('ticket_price >= ?');
-      params.push(filters.minPrice);
-    }
-
-    if (filters.maxPrice !== undefined) {
-      conditions.push('ticket_price <= ?');
-      params.push(filters.maxPrice);
-    }
-
-    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const { whereClause, params } = buildSearchWhereClause(filters);
     const rows = this.db
       .prepare(`SELECT ${EVENT_COLUMNS} FROM events ${whereClause} ORDER BY date_time ASC`)
       .all(...params) as EventRow[];
@@ -173,35 +191,14 @@ export class SqliteEventRepository implements IEventRepository {
 
   update(id: number, data: UpdateEventData): Event | null {
     const assignments: string[] = [];
-    const params: Array<string | number> = [];
+    const params: SqlParam[] = [];
 
-    if (data.eventCode !== undefined) {
-      assignments.push('event_code = ?');
-      params.push(data.eventCode);
-    }
-    if (data.name !== undefined) {
-      assignments.push('name = ?');
-      params.push(data.name);
-    }
-    if (data.venue !== undefined) {
-      assignments.push('venue = ?');
-      params.push(data.venue);
-    }
-    if (data.category !== undefined) {
-      assignments.push('category = ?');
-      params.push(data.category);
-    }
-    if (data.dateTime !== undefined) {
-      assignments.push('date_time = ?');
-      params.push(data.dateTime);
-    }
-    if (data.ticketPrice !== undefined) {
-      assignments.push('ticket_price = ?');
-      params.push(data.ticketPrice);
-    }
-    if (data.seatsAvailable !== undefined) {
-      assignments.push('seats_available = ?');
-      params.push(data.seatsAvailable);
+    for (const [key, column] of UPDATE_COLUMN_MAP) {
+      const value = data[key];
+      if (value !== undefined) {
+        assignments.push(`${column} = ?`);
+        params.push(value);
+      }
     }
 
     if (assignments.length === 0) {

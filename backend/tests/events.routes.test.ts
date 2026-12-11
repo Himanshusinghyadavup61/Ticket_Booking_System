@@ -236,6 +236,13 @@ describe('Events API (Integration)', () => {
       expect(byDateRange.status).toBe(200);
       expect(byDateRange.body.events).toHaveLength(1);
       expect(byDateRange.body.events[0].eventCode).toBe('CONF-01');
+
+      const withEmptyQueryParams = await request(app)
+        .get('/api/events/search')
+        .query({ name: '', venue: '', category: '', startDate: '', endDate: '', minPrice: '', maxPrice: '' })
+        .set('Authorization', `Bearer ${userToken}`);
+      expect(withEmptyQueryParams.status).toBe(200);
+      expect(withEmptyQueryParams.body.events.length).toBeGreaterThanOrEqual(2);
     });
   });
 

@@ -26,14 +26,24 @@ const addSeatsSchema = z.object({
   seats: z.number().int('seats must be a whole number').min(1, 'seats must be at least 1')
 });
 
+const optionalNonEmptyString = z.preprocess(
+  (val) => (typeof val === 'string' && val.trim() === '' ? undefined : val),
+  z.string().trim().optional()
+);
+
+const optionalNonNegativeNumber = z.preprocess(
+  (val) => (val === '' || val === null ? undefined : val),
+  z.coerce.number().min(0).optional()
+);
+
 const searchQuerySchema = z.object({
-  name: z.string().optional(),
-  venue: z.string().optional(),
-  category: z.string().optional(),
-  startDate: z.string().optional(),
-  endDate: z.string().optional(),
-  minPrice: z.coerce.number().min(0).optional(),
-  maxPrice: z.coerce.number().min(0).optional()
+  name: optionalNonEmptyString,
+  venue: optionalNonEmptyString,
+  category: optionalNonEmptyString,
+  startDate: optionalNonEmptyString,
+  endDate: optionalNonEmptyString,
+  minPrice: optionalNonNegativeNumber,
+  maxPrice: optionalNonNegativeNumber
 });
 
 /**

@@ -6,8 +6,16 @@ import type {
   UpdateEventData
 } from '../repositories/eventRepository.js';
 
-function normalizeIsoDate(value: string, fieldName: string): string {
-  const parsed = new Date(value);
+const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function normalizeIsoDate(value: string, fieldName: string, boundary: 'start' | 'end' = 'start'): string {
+  const trimmed = value.trim();
+  const normalizedInput =
+    DATE_ONLY_PATTERN.test(trimmed) && boundary === 'end'
+      ? `${trimmed}T23:59:59.999Z`
+      : trimmed;
+
+  const parsed = new Date(normalizedInput);
   if (Number.isNaN(parsed.getTime())) {
     throw new ValidationError(`${fieldName} must be a valid ISO date-time`);
   }
@@ -22,10 +30,7 @@ export class EventService {
 
   createEvent(input: CreateEventData): Event {
     const eventCode = input.eventCode.trim();
-    const existing = this.eventRepository.findByEventCode(eventCode);
-    if (existing) {
-      throw new ConflictError(`Event code "${eventCode}" already exists`);
-    }
+    this.ensureUniqueEventCode(eventCode);
 
     return this.eventRepository.create({
       eventCode,
@@ -53,11 +58,11 @@ export class EventService {
 
     const startDate =
       filters.startDate !== undefined
-        ? normalizeIsoDate(filters.startDate, 'startDate')
+        ? normalizeIsoDate(filters.startDate, 'startDate', 'start')
         : undefined;
     const endDate =
       filters.endDate !== undefined
-        ? normalizeIsoDate(filters.endDate, 'endDate')
+        ? normalizeIsoDate(filters.endDate, 'endDate', 'end')
         : undefined;
 
     if (startDate !== undefined && endDate !== undefined && startDate > endDate) {
@@ -80,17 +85,14 @@ export class EventService {
     let nextEventCode: string | undefined;
     if (input.eventCode !== undefined) {
       nextEventCode = input.eventCode.trim();
-      const collision = this.eventRepository.findByEventCode(nextEventCode);
-      if (collision && collision.id !== id) {
-        throw new ConflictError(`Event code "${nextEventCode}" already exists`);
-      }
+      this.ensureUniqueEventCode(nextEventCode, id);
     }
 
     const updated = this.eventRepository.update(id, {
       eventCode: nextEventCode,
-      name: input.name !== undefined ? input.name.trim() : undefined,
-      venue: input.venue !== undefined ? input.venue.trim() : undefined,
-      category: input.category !== undefined ? input.category.trim().toLowerCase() : undefined,
+      name: input.name?.trim(),
+      venue: input.venue?.trim(),
+      category: input.category?.trim().toLowerCase(),
       dateTime:
         input.dateTime !== undefined
           ? normalizeIsoDate(input.dateTime, 'dateTime')
@@ -122,5 +124,12 @@ export class EventService {
       throw new NotFoundError(`Event ${id} not found`);
     }
     return updated;
+  }
+
+  private ensureUniqueEventCode(eventCode: string, excludeEventId?: number): void {
+    const collision = this.eventRepository.findByEventCode(eventCode);
+    if (collision && collision.id !== excludeEventId) {
+      throw new ConflictError(`Event code "${eventCode}" already exists`);
+    }
   }
 }

@@ -1,5 +1,5 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
-import type { ZodType } from 'zod';
+import type { z, ZodTypeAny } from 'zod';
 import { ValidationError } from '../domain/errors.js';
 
 /**
@@ -16,7 +16,11 @@ export function asyncHandler(
 /**
  * Validates unknown input against a Zod schema and throws a domain ValidationError on failure.
  */
-export function parseWithSchema<T>(schema: ZodType<T>, input: unknown, message: string): T {
+export function parseWithSchema<TSchema extends ZodTypeAny>(
+  schema: TSchema,
+  input: unknown,
+  message: string
+): z.infer<TSchema> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) {
     throw new ValidationError(message, parsed.error.flatten());
