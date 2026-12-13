@@ -1,6 +1,8 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
-import type { z, ZodTypeAny } from 'zod';
+import { z, type ZodTypeAny } from 'zod';
 import { ValidationError } from '../domain/errors.js';
+
+const positiveIdSchema = z.coerce.number().int().positive();
 
 /**
  * Wraps an async Express route handler and forwards any rejected promise to next(err).
@@ -24,6 +26,17 @@ export function parseWithSchema<TSchema extends ZodTypeAny>(
   const parsed = schema.safeParse(input);
   if (!parsed.success) {
     throw new ValidationError(message, parsed.error.flatten());
+  }
+  return parsed.data;
+}
+
+/**
+ * Parses and validates a positive integer route parameter ID.
+ */
+export function parsePositiveId(rawId: unknown, resourceLabel = 'resource'): number {
+  const parsed = positiveIdSchema.safeParse(rawId);
+  if (!parsed.success) {
+    throw new ValidationError(`Invalid ${resourceLabel} ID`, parsed.error.flatten());
   }
   return parsed.data;
 }

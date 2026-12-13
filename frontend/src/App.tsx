@@ -1,13 +1,43 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Navbar } from './components/Navbar';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { AdminPage } from './pages/AdminPage';
+import { AuthPage } from './pages/AuthPage';
+import { BookingsPage } from './pages/BookingsPage';
+import { EventsPage } from './pages/EventsPage';
+
+function AppRoutes() {
+  const { isAuthenticated } = useAuth();
+
+  if (!isAuthenticated) {
+    return (
+      <Routes>
+        <Route path="/auth" element={<AuthPage />} />
+        <Route path="*" element={<Navigate to="/auth" replace />} />
+      </Routes>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100">
+      <Navbar />
+      <Routes>
+        <Route path="/events" element={<EventsPage />} />
+        <Route path="/bookings" element={<BookingsPage />} />
+        <Route path="/admin" element={<AdminPage />} />
+        <Route path="*" element={<Navigate to="/events" replace />} />
+      </Routes>
+    </div>
+  );
+}
+
 export function App() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-100 p-6">
-      <div className="max-w-lg w-full rounded-2xl border border-slate-800 bg-slate-900/70 p-8 shadow-xl">
-        <h1 className="text-2xl font-bold tracking-tight text-white">StagePass</h1>
-        <p className="mt-2 text-sm text-slate-400">
-          Event Ticket Booking System — project workspace initialized.
-        </p>
-      </div>
-    </div>
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
 

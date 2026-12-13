@@ -38,7 +38,7 @@ describe('BookingService (Unit & Repository)', () => {
     userRepo = new SqliteUserRepository(db);
     eventRepo = new SqliteEventRepository(db);
     bookingRepo = new SqliteBookingRepository(db);
-    bookingService = new BookingService(bookingRepo, eventRepo);
+    bookingService = new BookingService(bookingRepo);
 
     user1Id = userRepo.create({
       name: 'Alice',

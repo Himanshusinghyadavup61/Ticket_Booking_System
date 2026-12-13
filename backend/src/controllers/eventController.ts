@@ -1,9 +1,7 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import type { EventService } from '../services/eventService.js';
-import { asyncHandler, parseWithSchema } from '../utils/http.js';
-
-const idParamSchema = z.coerce.number().int().positive('Event ID must be a positive integer');
+import { asyncHandler, parsePositiveId, parseWithSchema } from '../utils/http.js';
 
 const isoDateTimeSchema = z
   .string()
@@ -70,20 +68,20 @@ export class EventController {
   });
 
   update = asyncHandler(async (req: Request, res: Response): Promise<void> => {
-    const id = parseWithSchema(idParamSchema, req.params.id, 'Invalid event ID');
+    const id = parsePositiveId(req.params.id, 'event');
     const input = parseWithSchema(updateEventSchema, req.body, 'Invalid event update payload');
     const event = this.eventService.updateEvent(id, input);
     res.status(200).json({ event });
   });
 
   remove = asyncHandler(async (req: Request, res: Response): Promise<void> => {
-    const id = parseWithSchema(idParamSchema, req.params.id, 'Invalid event ID');
+    const id = parsePositiveId(req.params.id, 'event');
     this.eventService.deleteEvent(id);
     res.status(200).json({ message: 'Event deleted successfully' });
   });
 
   addSeats = asyncHandler(async (req: Request, res: Response): Promise<void> => {
-    const id = parseWithSchema(idParamSchema, req.params.id, 'Invalid event ID');
+    const id = parsePositiveId(req.params.id, 'event');
     const { seats } = parseWithSchema(addSeatsSchema, req.body, 'Invalid add-seats payload');
     const event = this.eventService.addSeats(id, seats);
     res.status(200).json({ event });
